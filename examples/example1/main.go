@@ -13,7 +13,7 @@ import (
 )
 
 func main() {
-	dir, _ := filepath.Abs(filepath.Dir(os.Args[0]))
+	dir, _ := filepath.Abs(filepath.Dir(os.Args[0])) //nolint:errcheck
 	filter := files.FilterFileAll()
 
 	if len(os.Args) > 1 {

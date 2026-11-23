@@ -1,8 +1,8 @@
 package files
 
 import (
-	"crypto/md5"
-	"crypto/sha1"
+	"crypto/md5"  //nolint:gosec // MD5 is offered as a checksum algorithm, not for security
+	"crypto/sha1" //nolint:gosec // SHA1 is offered as a checksum algorithm, not for security
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/hex"
@@ -156,7 +156,7 @@ func ConcatDir(src, dst string, filter FilterFile, perm os.FileMode) error {
 			return nil
 		}
 
-		srcFile, err := os.Open(cleanPath)
+		srcFile, err := os.Open(cleanPath) //nolint:gosec
 		if err != nil {
 			return err
 		}
@@ -198,6 +198,11 @@ func CopyDir(src, dst string) error {
 		}
 	}
 
+	return copyDirEntries(src, dst)
+}
+
+// copyDirEntries copies the content of src into the existing directory dst, skipping symlinks.
+func copyDirEntries(src, dst string) error {
 	entries, err := os.ReadDir(src)
 	if err != nil {
 		return err
@@ -207,19 +212,16 @@ func CopyDir(src, dst string) error {
 		srcPath := filepath.Join(src, entry.Name())
 		dstPath := filepath.Join(dst, entry.Name())
 
-		if entry.IsDir() {
+		switch {
+		case entry.IsDir():
 			err = CopyDir(srcPath, dstPath)
-			if err != nil {
-				return err
-			}
-		} else {
-			if entry.Type()&fs.ModeSymlink != 0 {
-				continue
-			}
+		case entry.Type()&fs.ModeSymlink != 0:
+			continue
+		default:
 			err = CopyFile(srcPath, dstPath)
-			if err != nil {
-				return err
-			}
+		}
+		if err != nil {
+			return err
 		}
 	}
 
@@ -366,9 +368,9 @@ func FileHash(path, algo string) (string, error) {
 	var h hash.Hash
 	switch algo {
 	case MD5:
-		h = md5.New()
+		h = md5.New() //nolint:gosec
 	case SHA1:
-		h = sha1.New()
+		h = sha1.New() //nolint:gosec
 	case SHA256:
 		h = sha256.New()
 	case SHA512:

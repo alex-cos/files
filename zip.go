@@ -37,14 +37,14 @@ func UnZip(zipfile, dest string) error {
 			return err
 		}
 		if file.FileInfo().IsDir() {
-			err := os.MkdirAll(path, 0755)
+			err := os.MkdirAll(path, 0o750)
 			if err != nil {
 				return err
 			}
 			continue
 		}
 
-		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			return err
 		}
 

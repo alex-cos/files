@@ -61,14 +61,14 @@ func UnTar(tarfile, dest string) error {
 			return err
 		}
 		if hdr.FileInfo().IsDir() {
-			err := os.MkdirAll(path, 0755)
+			err := os.MkdirAll(path, 0o750)
 			if err != nil {
 				return err
 			}
 			continue
 		}
 
-		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			return err
 		}
 		dstFile, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, hdr.FileInfo().Mode())

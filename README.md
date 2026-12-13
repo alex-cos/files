@@ -15,7 +15,7 @@ A comprehensive Go library for file operations, filtering, and file type detecti
 - **Directory Operations**: Copy directories recursively, calculate directory statistics
 - **File Filtering**: Flexible filters by name, extension, size, date, and regex
 - **Directory Filtering**: Filter directories by name, size, and file count
-- **File Type Detection**: Comprehensive file description with MIME types for 280+ extensions
+- **File Type Detection**: Comprehensive file description with MIME types for 250+ extensions
 - **Archive Support**: Extract and create ZIP and TAR archives
 - **Hash Functions**: Calculate MD5, SHA1, SHA256, and SHA512 file hashes
 - **Cross-platform**: Windows and Unix compatible
@@ -33,23 +33,32 @@ package main
 
 import (
     "fmt"
+    "log"
+
     "github.com/alex-cos/files"
 )
 
 func main() {
-    // Get file information
+    // Get information about a file type
     desc, exists := files.GetFileDesc("pdf")
     if exists {
-        fmt.Printf("Extension: %s, MIME: %s\n", desc.Name, desc.MimeType)
+        fmt.Printf("Type: %s, MIME: %s\n", desc.Name, desc.MimeType)
+    }
+
+    // List the Go files of the current directory
+    goFiles, err := files.ListFiles(".", files.FilterFileByExt("go"))
+    if err != nil {
+        log.Fatal(err)
+    }
+    for _, file := range goFiles {
+        fmt.Println(file.Name, file.FormatSize())
     }
 
     // Copy a file
-    err := files.CopyFile("source.txt", "destination.txt")
-
-    // List files with filters
-    files, err := files.ListFiles(".", func(f *files.FileInfo) bool {
-        return files.FilterFileByExt("go")(f)
-    })
+    err = files.CopyFile("source.txt", "destination.txt")
+    if err != nil {
+        log.Fatal(err)
+    }
 }
 ```
 

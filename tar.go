@@ -89,9 +89,14 @@ func TarAll(baseFolder, tarfile string) error {
 	}
 	defer outFile.Close()
 
+	outInfo, err := outFile.Stat()
+	if err != nil {
+		return err
+	}
+
 	writer := tar.NewWriter(outFile)
 
-	err = addToTar(writer, baseFolder, "")
+	err = addToTar(writer, baseFolder, "", outInfo)
 	if err != nil {
 		return err
 	}
@@ -105,7 +110,8 @@ func TarAll(baseFolder, tarfile string) error {
 }
 
 // addToTar recursively adds files from a directory to a TAR archive.
-func addToTar(writer *tar.Writer, basePath, baseInTar string) error {
+// The archive being written, described by archive, is skipped.
+func addToTar(writer *tar.Writer, basePath, baseInTar string, archive os.FileInfo) error {
 	files, err := os.ReadDir(basePath)
 	if err != nil {
 		return err
@@ -113,36 +119,52 @@ func addToTar(writer *tar.Writer, basePath, baseInTar string) error {
 	for _, file := range files {
 		newBase := filepath.Join(basePath, file.Name())
 		name := path.Join(baseInTar, file.Name())
+		info, err := os.Stat(newBase)
+		if err != nil {
+			return err
+		}
+		if os.SameFile(info, archive) {
+			continue
+		}
 		if !file.IsDir() {
 			dat, err := os.ReadFile(newBase)
 			if err != nil {
 				return err
 			}
-			fileInfo, err := file.Info()
-			if err != nil {
-				return err
-			}
 			//nolint:exhaustruct
-			hdr := &tar.Header{
-				Name:    name,
-				Mode:    int64(fileInfo.Mode()),
-				Size:    int64(len(dat)),
-				ModTime: fileInfo.ModTime(),
-			}
-			err = writer.WriteHeader(hdr)
-			if err != nil {
-				return err
-			}
-			_, err = writer.Write(dat)
+			hdr := &tar.Header{Name: name, Size: int64(len(dat))}
+			err = writeTarEntry(writer, hdr, info, dat)
 			if err != nil {
 				return err
 			}
 		} else {
-			err = addToTar(writer, newBase, name)
+			// Directories have their own entry, so that empty ones are kept.
+			//nolint:exhaustruct
+			hdr := &tar.Header{Name: name + "/", Typeflag: tar.TypeDir}
+			err = writeTarEntry(writer, hdr, info, nil)
+			if err != nil {
+				return err
+			}
+			err = addToTar(writer, newBase, name, archive)
 			if err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// writeTarEntry adds an entry with the modification date and the permissions
+// described by info. content is empty for a directory.
+func writeTarEntry(writer *tar.Writer, hdr *tar.Header, info os.FileInfo, content []byte) error {
+	hdr.Mode = int64(info.Mode().Perm())
+	hdr.ModTime = info.ModTime()
+
+	err := writer.WriteHeader(hdr)
+	if err != nil {
+		return err
+	}
+	_, err = writer.Write(content)
+
+	return err
 }

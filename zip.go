@@ -76,9 +76,14 @@ func ZipAll(baseFolder, zipfile string) error {
 	}
 	defer outFile.Close()
 
+	outInfo, err := outFile.Stat()
+	if err != nil {
+		return err
+	}
+
 	writer := zip.NewWriter(outFile)
 
-	err = addToZip(writer, baseFolder, "")
+	err = addToZip(writer, baseFolder, "", outInfo)
 	if err != nil {
 		return err
 	}
@@ -92,7 +97,8 @@ func ZipAll(baseFolder, zipfile string) error {
 }
 
 // addToZip recursively adds files from a directory to a ZIP archive.
-func addToZip(writer *zip.Writer, basePath, baseInZip string) error {
+// The archive being written, described by archive, is skipped.
+func addToZip(writer *zip.Writer, basePath, baseInZip string, archive os.FileInfo) error {
 	files, err := os.ReadDir(basePath)
 	if err != nil {
 		return err
@@ -100,29 +106,51 @@ func addToZip(writer *zip.Writer, basePath, baseInZip string) error {
 	for _, file := range files {
 		newBase := filepath.Join(basePath, file.Name())
 		name := path.Join(baseInZip, file.Name())
+		info, err := os.Stat(newBase)
+		if err != nil {
+			return err
+		}
+		if os.SameFile(info, archive) {
+			continue
+		}
 		if !file.IsDir() {
 			dat, err := os.ReadFile(newBase)
 			if err != nil {
 				return err
 			}
-			f, err := writer.Create(name)
-			if err != nil {
-				return err
-			}
-			_, err = f.Write(dat)
+			err = writeZipEntry(writer, name, info, dat)
 			if err != nil {
 				return err
 			}
 		} else {
-			_, err := writer.Create(name + "/")
+			err = writeZipEntry(writer, name+"/", info, nil)
 			if err != nil {
 				return err
 			}
-			err = addToZip(writer, newBase, name)
+			err = addToZip(writer, newBase, name, archive)
 			if err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// writeZipEntry adds an entry which keeps the modification date and the
+// permissions described by info. content is empty for a directory.
+func writeZipEntry(writer *zip.Writer, name string, info os.FileInfo, content []byte) error {
+	header, err := zip.FileInfoHeader(info)
+	if err != nil {
+		return err
+	}
+	header.Name = name
+	header.Method = zip.Deflate
+
+	entry, err := writer.CreateHeader(header)
+	if err != nil {
+		return err
+	}
+	_, err = entry.Write(content)
+
+	return err
 }

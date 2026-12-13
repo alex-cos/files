@@ -194,6 +194,9 @@ combined := files.FilterFileAnd(
         files.FilterFileByExt("md"),
     ),
 )
+
+// Exclude files: everything but the Markdown files
+others := files.FilterFileNot(files.FilterFileByExt("md"))
 ```
 
 ### Directory Filters
@@ -213,6 +216,9 @@ combined := files.FilterDirOr(
     files.FilterDirByName("vendor"),
     files.FilterDirByName("node_modules"),
 )
+
+// Exclude these directories from a listing
+others := files.FilterDirNot(combined)
 ```
 
 ## Listing Files

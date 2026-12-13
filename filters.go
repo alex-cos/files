@@ -77,6 +77,10 @@ var (
 		return anyOf(filters)
 	}
 
+	// FilterDirNot returns a filter that matches directories not matched by the given
+	// filter. As a nil filter matches everything, its negation matches nothing.
+	FilterDirNot = not[*DirInfo, FilterDir]
+
 	// File filters.
 
 	// FilterFileAll returns a filter that matches all files.
@@ -179,6 +183,10 @@ var (
 	FilterFileOr = func(filters ...FilterFile) FilterFile {
 		return anyOf(filters)
 	}
+
+	// FilterFileNot returns a filter that matches files not matched by the given
+	// filter. As a nil filter matches everything, its negation matches nothing.
+	FilterFileNot = not[*FileInfo, FilterFile]
 )
 
 // allOf returns a filter matching what all the filters match.
@@ -204,5 +212,12 @@ func anyOf[T any, F ~func(T) bool](filters []F) F {
 		}
 
 		return false
+	}
+}
+
+// not returns a filter matching what filter does not match.
+func not[T any, F ~func(T) bool](filter F) F {
+	return func(item T) bool {
+		return filter != nil && !filter(item)
 	}
 }

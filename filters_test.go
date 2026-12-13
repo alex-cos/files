@@ -556,3 +556,21 @@ func TestListFilesWithCombinedFilter(t *testing.T) {
 		assert.Equal(t, "a.go", found[0].Name)
 	}
 }
+
+func TestFilterNot(t *testing.T) {
+	t.Parallel()
+
+	info := &files.FileInfo{Name: "a.txt"}
+	named := files.FilterFileByName("a.txt")
+
+	assert.False(t, files.FilterFileNot(named)(info))
+	assert.True(t, files.FilterFileNot(files.FilterFileByName("b.txt"))(info))
+	assert.True(t, files.FilterFileNot(files.FilterFileNot(named))(info))
+	assert.False(t, files.FilterFileNot(nil)(info))
+	assert.False(t, files.FilterFileAnd(named, files.FilterFileNot(named))(info))
+
+	dir := &files.DirInfo{Name: "vendor"}
+	assert.False(t, files.FilterDirNot(files.FilterDirByName("vendor"))(dir))
+	assert.True(t, files.FilterDirNot(files.FilterDirByName("node_modules"))(dir))
+	assert.False(t, files.FilterDirNot(nil)(dir))
+}

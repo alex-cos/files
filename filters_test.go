@@ -1,6 +1,7 @@
 package files_test
 
 import (
+	"path/filepath"
 	"regexp"
 	"testing"
 	"time"
@@ -490,4 +491,68 @@ func TestFilterDirByNbFilesEqualNoMatch(t *testing.T) {
 	}
 
 	assert.False(t, filter(dirInfo))
+}
+
+func TestFilterFileAndOr(t *testing.T) {
+	t.Parallel()
+
+	yes := files.FilterFileAll()
+	no := func(*files.FileInfo) bool { return false }
+	info := &files.FileInfo{Name: "a.txt"}
+
+	cases := map[string]struct {
+		filter   files.FilterFile
+		expected bool
+	}{
+		"and all match":       {filter: files.FilterFileAnd(yes, yes), expected: true},
+		"and one differs":     {filter: files.FilterFileAnd(yes, no), expected: false},
+		"and without filter":  {filter: files.FilterFileAnd(), expected: true},
+		"and nil filter":      {filter: files.FilterFileAnd(nil, yes), expected: true},
+		"or one matches":      {filter: files.FilterFileOr(no, yes), expected: true},
+		"or none matches":     {filter: files.FilterFileOr(no, no), expected: false},
+		"or without filter":   {filter: files.FilterFileOr(), expected: false},
+		"or nil filter":       {filter: files.FilterFileOr(no, nil), expected: true},
+		"nested":              {filter: files.FilterFileAnd(yes, files.FilterFileOr(no, yes)), expected: true},
+		"nested not matching": {filter: files.FilterFileOr(no, files.FilterFileAnd(yes, no)), expected: false},
+	}
+	for name, testCase := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			assert.Equal(t, testCase.expected, testCase.filter(info))
+		})
+	}
+}
+
+func TestFilterDirAndOr(t *testing.T) {
+	t.Parallel()
+
+	info := &files.DirInfo{Name: "vendor", Nbfiles: 3}
+	named := files.FilterDirByName("vendor")
+	other := files.FilterDirByName("node_modules")
+	large := files.FilterDirByNbFilesGreater(10)
+
+	assert.True(t, files.FilterDirOr(other, named)(info))
+	assert.False(t, files.FilterDirOr(other, large)(info))
+	assert.False(t, files.FilterDirAnd(named, large)(info))
+	assert.True(t, files.FilterDirAnd(named, files.FilterDirByNbFilesLower(10))(info))
+}
+
+func TestListFilesWithCombinedFilter(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "a.go"), "package a")
+	writeFile(t, filepath.Join(dir, "b.md"), "# B")
+	writeFile(t, filepath.Join(dir, "c.txt"), "a long enough text")
+
+	found, err := files.ListFiles(dir, files.FilterFileAnd(
+		files.FilterFileBySizeGreater(5),
+		files.FilterFileOr(files.FilterFileByExt("go"), files.FilterFileByExt("md")),
+	))
+
+	assert.NoError(t, err)
+	if assert.Len(t, found, 1) {
+		assert.Equal(t, "a.go", found[0].Name)
+	}
 }

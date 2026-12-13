@@ -158,10 +158,14 @@ filter := files.FilterFileByCategory(files.CategoryCode)
 // Filter by MIME type
 filter := files.FilterFileByMimeType(files.MimeJSON)
 
-// Combine filters
-combined := func(f *files.FileInfo) bool {
-    return files.FilterFileByExt("go")(f) && files.FilterFileBySizeGreater(100)(f)
-}
+// Combine filters: Go or Markdown files larger than 100 bytes
+combined := files.FilterFileAnd(
+    files.FilterFileBySizeGreater(100),
+    files.FilterFileOr(
+        files.FilterFileByExt("go"),
+        files.FilterFileByExt("md"),
+    ),
+)
 ```
 
 ### Directory Filters
@@ -175,6 +179,12 @@ filter := files.FilterDirBySizeGreater(1024 * 1024 * 100)
 
 // Filter by file count
 filter := files.FilterDirByNbFilesGreater(10)
+
+// Combine filters
+combined := files.FilterDirOr(
+    files.FilterDirByName("vendor"),
+    files.FilterDirByName("node_modules"),
+)
 ```
 
 ## Listing Files

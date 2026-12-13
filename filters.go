@@ -65,6 +65,18 @@ var (
 		}
 	}
 
+	// FilterDirAnd returns a filter that matches directories matched by all the given
+	// filters. A nil filter matches everything, as does an empty list.
+	FilterDirAnd = func(filters ...FilterDir) FilterDir {
+		return allOf(filters)
+	}
+
+	// FilterDirOr returns a filter that matches directories matched by at least one of
+	// the given filters. It matches nothing when the list is empty.
+	FilterDirOr = func(filters ...FilterDir) FilterDir {
+		return anyOf(filters)
+	}
+
 	// File filters.
 
 	// FilterFileAll returns a filter that matches all files.
@@ -155,4 +167,42 @@ var (
 			return f.Updated.UnixNano() < datetime.UnixNano()
 		}
 	}
+
+	// FilterFileAnd returns a filter that matches files matched by all the given
+	// filters. A nil filter matches everything, as does an empty list.
+	FilterFileAnd = func(filters ...FilterFile) FilterFile {
+		return allOf(filters)
+	}
+
+	// FilterFileOr returns a filter that matches files matched by at least one of
+	// the given filters. It matches nothing when the list is empty.
+	FilterFileOr = func(filters ...FilterFile) FilterFile {
+		return anyOf(filters)
+	}
 )
+
+// allOf returns a filter matching what all the filters match.
+func allOf[T any, F ~func(T) bool](filters []F) F {
+	return func(item T) bool {
+		for _, filter := range filters {
+			if filter != nil && !filter(item) {
+				return false
+			}
+		}
+
+		return true
+	}
+}
+
+// anyOf returns a filter matching what at least one of the filters matches.
+func anyOf[T any, F ~func(T) bool](filters []F) F {
+	return func(item T) bool {
+		for _, filter := range filters {
+			if filter == nil || filter(item) {
+				return true
+			}
+		}
+
+		return false
+	}
+}

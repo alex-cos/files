@@ -12,7 +12,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"time"
 )
 
 // fileDestination returns the path to which source must be written when the
@@ -506,6 +505,7 @@ func FileHash(path, algo string) (string, error) {
 }
 
 // GetDirStats calculates statistics for a directory (total files, size, oldest/newest file).
+// OldestFile and NewestFile are zero when the directory holds no file.
 func GetDirStats(dir string) (*DirStats, error) {
 	source := filepath.Clean(dir)
 
@@ -524,8 +524,6 @@ func GetDirStats(dir string) (*DirStats, error) {
 	}
 
 	var stats DirStats
-	stats.OldestFile = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
-	stats.NewestFile = time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	err = filepath.Walk(source, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -540,11 +538,12 @@ func GetDirStats(dir string) (*DirStats, error) {
 		stats.TotalFiles++
 		stats.TotalSize += info.Size()
 
+		// The first file gives both dates their initial value.
 		modTime := info.ModTime()
-		if modTime.Before(stats.OldestFile) {
+		if stats.TotalFiles == 1 || modTime.Before(stats.OldestFile) {
 			stats.OldestFile = modTime
 		}
-		if modTime.After(stats.NewestFile) {
+		if stats.TotalFiles == 1 || modTime.After(stats.NewestFile) {
 			stats.NewestFile = modTime
 		}
 

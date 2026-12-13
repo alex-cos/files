@@ -70,16 +70,25 @@ func displayStats(dir string) error {
 		},
 		{
 			{Align: simpletable.AlignLeft, Text: "OLDEST"},
-			{Align: simpletable.AlignLeft, Text: stats.OldestFile.Format(time.DateTime)},
+			{Align: simpletable.AlignLeft, Text: formatDate(stats.OldestFile)},
 		},
 		{
 			{Align: simpletable.AlignLeft, Text: "NEWEST"},
-			{Align: simpletable.AlignLeft, Text: stats.NewestFile.Format(time.DateTime)},
+			{Align: simpletable.AlignLeft, Text: formatDate(stats.NewestFile)},
 		},
 	}
 	fmt.Fprintln(os.Stdout, table.String())
 
 	return nil
+}
+
+// formatDate formats a date of the statistics, which is zero without any file.
+func formatDate(date time.Time) string {
+	if date.IsZero() {
+		return "-"
+	}
+
+	return date.Format(time.DateTime)
 }
 
 func listFiles(dir string, filter files.FilterFile) error {

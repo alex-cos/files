@@ -316,8 +316,8 @@ type DirStats struct {
     TotalFiles  int64
     TotalDirs   int64
     TotalSize   int64
-    OldestFile  time.Time
-    NewestFile  time.Time
+    OldestFile  time.Time // zero when there is no file
+    NewestFile  time.Time // zero when there is no file
     AverageSize int64
 }
 ```

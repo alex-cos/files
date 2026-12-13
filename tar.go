@@ -3,10 +3,12 @@ package files
 import (
 	"archive/tar"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 )
 
 // TarList lists all files contained in a TAR archive.
@@ -38,7 +40,9 @@ func TarList(tarfile string) ([]string, error) {
 }
 
 // UnTar extracts a TAR archive to the destination directory.
-// Entries that would be written outside of dest are rejected.
+// Entries that would be written outside of dest are rejected, as are symbolic
+// links which could lead outside of it. Creating symbolic links requires a
+// specific privilege on Windows.
 func UnTar(tarfile, dest string) error {
 	inFile, err := os.Open(tarfile)
 	if err != nil {
@@ -64,17 +68,111 @@ func UnTar(tarfile, dest string) error {
 		if hdr == nil {
 			continue
 		}
-		name, err := localEntryName(hdr.Name)
+		err = unTarEntry(root, hdr, archive)
 		if err != nil {
 			return err
 		}
-		if hdr.FileInfo().IsDir() {
-			err = root.MkdirAll(name, 0o750)
-		} else {
-			err = extractFile(root, name, hdr.FileInfo().Mode(), archive)
-		}
+	}
+
+	return nil
+}
+
+// unTarEntry extracts a single TAR entry into root.
+func unTarEntry(root *os.Root, hdr *tar.Header, content io.Reader) error {
+	name, err := localEntryName(hdr.Name)
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case hdr.Typeflag == tar.TypeSymlink:
+		return extractSymlink(root, name, hdr.Linkname)
+	case hdr.FileInfo().IsDir():
+		return root.MkdirAll(name, 0o750)
+	default:
+		return extractFile(root, name, hdr.FileInfo().Mode(), content)
+	}
+}
+
+// extractSymlink creates the symbolic link name, relative to root, pointing to
+// target. A previous file or link of that name is replaced, never a directory.
+func extractSymlink(root *os.Root, name, target string) error {
+	dir := filepath.Dir(name)
+	if !isLocalLinkTarget(dir, target) {
+		return fmt.Errorf("%w: %s -> %s", ErrPathIsTainted, name, target)
+	}
+
+	err := root.MkdirAll(dir, 0o750)
+	if err != nil {
+		return err
+	}
+	// The target was checked against the location written in the archive, which
+	// must therefore not go through another link.
+	err = checkRealDirectory(root, dir)
+	if err != nil {
+		return err
+	}
+
+	info, err := root.Lstat(name)
+	switch {
+	case os.IsNotExist(err):
+	case err != nil:
+		return err
+	case info.IsDir():
+		return fmt.Errorf("%w: %s", ErrFileAlreadyExist, name)
+	default:
+		err = root.Remove(name)
 		if err != nil {
 			return err
+		}
+	}
+
+	return root.Symlink(filepath.FromSlash(target), name)
+}
+
+// isLocalLinkTarget reports whether a link located in the directory dir and
+// pointing to target stays inside the extraction root.
+func isLocalLinkTarget(dir, target string) bool {
+	target = filepath.FromSlash(target)
+	separator := string(filepath.Separator)
+	if target == "" || filepath.VolumeName(target) != "" || strings.HasPrefix(target, separator) {
+		return false
+	}
+
+	depth := 0
+	if dir != "." {
+		depth = len(strings.Split(dir, separator))
+	}
+
+	// ".." is only accepted at the beginning: after a name, which may itself be
+	// a link, it would not necessarily lead back to where it seems to.
+	named := false
+	for part := range strings.SplitSeq(target, separator) {
+		switch part {
+		case "", ".":
+		case "..":
+			depth--
+			if named || depth < 0 {
+				return false
+			}
+		default:
+			named = true
+		}
+	}
+
+	return true
+}
+
+// checkRealDirectory returns ErrPathIsTainted when dir, or one of its parents,
+// is a link rather than a directory.
+func checkRealDirectory(root *os.Root, dir string) error {
+	for ; dir != "."; dir = filepath.Dir(dir) {
+		info, err := root.Lstat(dir)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("%w: %s", ErrPathIsTainted, dir)
 		}
 	}
 

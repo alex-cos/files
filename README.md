@@ -182,6 +182,11 @@ dirs, err := files.ListDirs("/path/to/parent", nil)
 an absolute path or leading out of it are rejected with `ErrPathIsTainted`, and
 symbolic links already present in the destination cannot be used to escape it.
 
+`UnTar` restores symbolic links whose target is relative and stays inside the
+destination, and rejects the others with `ErrPathIsTainted`. A `..` is only
+accepted at the beginning of a target. On Windows, creating a link requires
+Developer Mode or administrator rights.
+
 ### ZIP Archives
 
 ```go

@@ -74,8 +74,12 @@ func ZipAll(baseFolder, zipfile string) error {
 	if err != nil {
 		return err
 	}
-	defer outFile.Close()
 
+	return closeWritten(outFile, zipFolder(outFile, baseFolder))
+}
+
+// zipFolder writes into outFile a ZIP archive of the folder baseFolder.
+func zipFolder(outFile *os.File, baseFolder string) error {
 	outInfo, err := outFile.Stat()
 	if err != nil {
 		return err

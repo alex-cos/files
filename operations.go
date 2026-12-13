@@ -100,11 +100,10 @@ func CopyFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	defer dstFile.Close()
 
 	_, err = io.Copy(dstFile, srcFile)
 
-	return err
+	return closeWritten(dstFile, err)
 }
 
 // ConcatFiles concatenates all given files into one.
@@ -125,8 +124,12 @@ func ConcatFiles(sources []string, dst string, perm os.FileMode) error {
 	if err != nil {
 		return err
 	}
-	defer dstFile.Close()
 
+	return closeWritten(dstFile, appendFiles(dstFile, sources))
+}
+
+// appendFiles writes the content of all sources into dst.
+func appendFiles(dst io.Writer, sources []string) error {
 	for _, src := range sources {
 		source := filepath.Clean(src)
 		srcFile, err := os.Open(source)
@@ -134,7 +137,7 @@ func ConcatFiles(sources []string, dst string, perm os.FileMode) error {
 			return err
 		}
 
-		_, err = io.Copy(dstFile, srcFile)
+		_, err = io.Copy(dst, srcFile)
 		srcFile.Close()
 		if err != nil {
 			return err
@@ -169,9 +172,14 @@ func ConcatDir(src, dst string, filter FilterFile, perm os.FileMode) error {
 	if err != nil {
 		return err
 	}
-	defer dstFile.Close()
 
-	dstInfo, err := dstFile.Stat()
+	return closeWritten(dstFile, appendDir(dstFile, source, filter))
+}
+
+// appendDir writes into dst the content of the files of the directory source
+// which match filter.
+func appendDir(dst *os.File, source string, filter FilterFile) error {
+	dstInfo, err := dst.Stat()
 	if err != nil {
 		return err
 	}
@@ -200,7 +208,7 @@ func ConcatDir(src, dst string, filter FilterFile, perm os.FileMode) error {
 		if err != nil {
 			return err
 		}
-		_, err = io.Copy(dstFile, srcFile)
+		_, err = io.Copy(dst, srcFile)
 		srcFile.Close()
 
 		return err

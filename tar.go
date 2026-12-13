@@ -185,8 +185,12 @@ func TarAll(baseFolder, tarfile string) error {
 	if err != nil {
 		return err
 	}
-	defer outFile.Close()
 
+	return closeWritten(outFile, tarFolder(outFile, baseFolder))
+}
+
+// tarFolder writes into outFile a TAR archive of the folder baseFolder.
+func tarFolder(outFile *os.File, baseFolder string) error {
 	outInfo, err := outFile.Stat()
 	if err != nil {
 		return err

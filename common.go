@@ -45,9 +45,20 @@ func extractFile(root *os.Root, name string, mode os.FileMode, src io.Reader) er
 	if err != nil {
 		return err
 	}
-	defer dstFile.Close()
 
-	return copyIO(dstFile, src)
+	return closeWritten(dstFile, copyIO(dstFile, src))
+}
+
+// closeWritten closes a file which was written to, and returns the error of
+// that writing, err. Some data may only be found to be lost when closing, so
+// that failure is returned when the writing succeeded.
+func closeWritten(file io.Closer, err error) error {
+	closeErr := file.Close()
+	if err != nil {
+		return err
+	}
+
+	return closeErr
 }
 
 func copyIO(dst io.Writer, src io.Reader) error {

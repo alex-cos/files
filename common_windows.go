@@ -5,7 +5,6 @@ package files
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"time"
 )
@@ -20,10 +19,7 @@ func getCreatedDate(info os.FileInfo) time.Time {
 }
 
 func isExecutableFile(path string) bool {
-	ext := strings.ToLower(filepath.Ext(path))
-	_, ok := fileDescriptions[ext]
-	if ok {
-		return fileDescriptions[ext].IsExecutable
-	}
-	return false
+	// fileDescriptions is indexed by extension without the leading dot.
+	// An unknown extension gives the zero value, which is not executable.
+	return fileDescriptions[cleanExtension(filepath.Ext(path))].IsExecutable
 }

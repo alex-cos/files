@@ -24,6 +24,7 @@ func ZipList(zipfile string) ([]string, error) {
 }
 
 // UnZip extracts a ZIP archive to the destination directory.
+// Entries that would be written outside of dest are rejected.
 func UnZip(zipfile, dest string) error {
 	archive, err := zip.OpenReader(zipfile)
 	if err != nil {
@@ -31,43 +32,39 @@ func UnZip(zipfile, dest string) error {
 	}
 	defer archive.Close()
 
+	root, err := openExtractionRoot(dest)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+
 	for _, file := range archive.File {
-		path, err := sanitizeFilePath(dest, file.Name)
-		if err != nil {
-			return err
-		}
-		if file.FileInfo().IsDir() {
-			err := os.MkdirAll(path, 0o750)
-			if err != nil {
-				return err
-			}
-			continue
-		}
-
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			return err
-		}
-
-		dstFile, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, file.Mode())
-		if err != nil {
-			return err
-		}
-
-		fileInArchive, err := file.Open()
-		if err != nil {
-			dstFile.Close()
-			return err
-		}
-
-		err = copyIO(dstFile, fileInArchive)
-		fileInArchive.Close()
-		dstFile.Close()
+		err = unZipEntry(root, file)
 		if err != nil {
 			return err
 		}
 	}
 
 	return nil
+}
+
+// unZipEntry extracts a single ZIP entry into root.
+func unZipEntry(root *os.Root, file *zip.File) error {
+	name, err := localEntryName(file.Name)
+	if err != nil {
+		return err
+	}
+	if file.FileInfo().IsDir() {
+		return root.MkdirAll(name, 0o750)
+	}
+
+	fileInArchive, err := file.Open()
+	if err != nil {
+		return err
+	}
+	defer fileInArchive.Close()
+
+	return extractFile(root, name, file.Mode(), fileInArchive)
 }
 
 // ZipAll creates a ZIP archive from a source folder.

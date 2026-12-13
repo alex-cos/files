@@ -15,6 +15,58 @@ import (
 	"time"
 )
 
+// fileDestination returns the path to which source must be written when the
+// requested destination is dst, a file or a directory. Existing files are never
+// overwritten.
+func fileDestination(source, dst string) (string, error) {
+	destination := filepath.Clean(dst)
+
+	info, err := os.Stat(dst)
+	switch {
+	case os.IsNotExist(err):
+		return destination, nil
+	case err != nil:
+		return "", err
+	case !info.IsDir():
+		return "", fmt.Errorf("%w: %s", ErrFileAlreadyExist, dst)
+	}
+
+	destination = filepath.Join(destination, filepath.Base(source))
+
+	_, err = os.Lstat(destination)
+	switch {
+	case os.IsNotExist(err):
+		return destination, nil
+	case err != nil:
+		return "", err
+	default:
+		return "", fmt.Errorf("%w: %s", ErrFileAlreadyExist, destination)
+	}
+}
+
+// checkNotSource returns ErrSameFile when destination is one of the sources.
+func checkNotSource(destination string, sources []string) error {
+	dstInfo, err := os.Stat(destination)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	for _, src := range sources {
+		srcInfo, err := os.Stat(filepath.Clean(src))
+		if err != nil {
+			return err
+		}
+		if os.SameFile(srcInfo, dstInfo) {
+			return fmt.Errorf("%w: %s", ErrSameFile, destination)
+		}
+	}
+
+	return nil
+}
+
 // CopyFile copies a source file to a destination file or directory.
 func CopyFile(src, dst string) error {
 	var source = filepath.Clean(src)
@@ -34,21 +86,9 @@ func CopyFile(src, dst string) error {
 		return fmt.Errorf("%w: %s", ErrFileIsDir, source)
 	}
 
-	destination, err := sanitizeFilePath(filepath.Dir(dst), filepath.Base(dst))
+	destination, err := fileDestination(source, dst)
 	if err != nil {
 		return err
-	}
-
-	infodest, err := os.Stat(dst)
-	switch {
-	case err != nil:
-		if !os.IsNotExist(err) {
-			return err
-		}
-	case infodest.IsDir():
-		destination = filepath.Join(destination, filepath.Base(source))
-	default:
-		return fmt.Errorf("%w: %s", ErrFileAlreadyExist, dst)
 	}
 
 	srcFile, err := os.Open(source)
@@ -74,7 +114,10 @@ func ConcatFiles(sources []string, dst string, perm os.FileMode) error {
 		return ErrEmptySource
 	}
 
-	destination, err := sanitizeFilePath(filepath.Dir(dst), filepath.Base(dst))
+	destination := filepath.Clean(dst)
+
+	// Truncating a destination which is also a source would lose its content.
+	err := checkNotSource(destination, sources)
 	if err != nil {
 		return err
 	}
@@ -121,10 +164,7 @@ func ConcatDir(src, dst string, filter FilterFile, perm os.FileMode) error {
 		return fmt.Errorf("%w: %s", ErrDirIsFile, src)
 	}
 
-	destination, err := sanitizeFilePath(filepath.Dir(dst), filepath.Base(dst))
-	if err != nil {
-		return err
-	}
+	destination := filepath.Clean(dst)
 
 	dstFile, err := os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, perm)
 	if err != nil {
@@ -132,31 +172,32 @@ func ConcatDir(src, dst string, filter FilterFile, perm os.FileMode) error {
 	}
 	defer dstFile.Close()
 
+	dstInfo, err := dstFile.Stat()
+	if err != nil {
+		return err
+	}
+
 	return filepath.Walk(source, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
 
-		cleanPath, err := sanitizeFilePath(source, path[len(source):])
-		if err != nil {
-			return err
-		}
-
 		fileInfo := &FileInfo{
-			Path:         cleanPath,
+			Path:         path,
 			Name:         info.Name(),
-			Ext:          filepath.Ext(cleanPath),
+			Ext:          filepath.Ext(path),
 			Size:         info.Size(),
 			Created:      getCreatedDate(info),
 			Updated:      info.ModTime(),
-			IsExecutable: isExecutableFile(cleanPath),
+			IsExecutable: isExecutableFile(path),
 		}
 
-		if info.IsDir() || (filter != nil && !filter(fileInfo)) {
+		// The output file is skipped: copying it into itself would never end.
+		if info.IsDir() || os.SameFile(info, dstInfo) || (filter != nil && !filter(fileInfo)) {
 			return nil
 		}
 
-		srcFile, err := os.Open(cleanPath) //nolint:gosec
+		srcFile, err := os.Open(path) //nolint:gosec
 		if err != nil {
 			return err
 		}
@@ -289,21 +330,9 @@ func MoveFile(src, dst string) error {
 		return fmt.Errorf("%w: %s", ErrFileIsDir, source)
 	}
 
-	destination, err := sanitizeFilePath(filepath.Dir(dst), filepath.Base(dst))
+	destination, err := fileDestination(source, dst)
 	if err != nil {
 		return err
-	}
-
-	infodest, err := os.Stat(dst)
-	switch {
-	case err != nil:
-		if !os.IsNotExist(err) {
-			return err
-		}
-	case infodest.IsDir():
-		destination = filepath.Join(destination, filepath.Base(source))
-	default:
-		return fmt.Errorf("%w: %s", ErrFileAlreadyExist, dst)
 	}
 
 	err = os.Rename(source, destination)

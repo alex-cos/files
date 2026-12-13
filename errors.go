@@ -18,6 +18,9 @@ var (
 	// ErrFileAlreadyExist is returned when a file already exist.
 	ErrFileAlreadyExist = errors.New("file already exist")
 
+	// ErrSameFile is returned when the destination is also one of the sources.
+	ErrSameFile = errors.New("source and destination are the same file")
+
 	// ErrEmptySource is returned when no source files are provided.
 	ErrEmptySource = errors.New("no source files provided")
 

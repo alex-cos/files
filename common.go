@@ -4,22 +4,50 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
-	"strings"
 )
 
 const maxDecompressedSize = 1 << 30 // 1 073 741 824 bytes
 const bufferSize = 64 * 1024        // 64 KB buffer
 
-// sanitizeFilePath prevents Zip Slip vulnerability (G305) and path traversal attacks (G703).
-// It validates that the resulting path is within the base directory.
-func sanitizeFilePath(base, subPath string) (string, error) {
-	v := filepath.Join(base, subPath)
-	if strings.HasPrefix(v, filepath.Clean(base)) {
-		return v, nil
+// openExtractionRoot creates dest if needed and opens it as a root that archive
+// entries cannot escape, including through symbolic links.
+func openExtractionRoot(dest string) (*os.Root, error) {
+	err := os.MkdirAll(dest, 0o750)
+	if err != nil {
+		return nil, err
 	}
 
-	return "", fmt.Errorf("%w: %s", ErrPathIsTainted, subPath)
+	return os.OpenRoot(dest)
+}
+
+// localEntryName converts the name of an archive entry into a path relative to
+// the destination directory, rejecting names that would lead outside of it.
+func localEntryName(name string) (string, error) {
+	local := filepath.Clean(filepath.FromSlash(name))
+	if !filepath.IsLocal(local) {
+		return "", fmt.Errorf("%w: %s", ErrPathIsTainted, name)
+	}
+
+	return local, nil
+}
+
+// extractFile writes the content of src into the file name, relative to root.
+// Only the permission bits of mode are applied.
+func extractFile(root *os.Root, name string, mode os.FileMode, src io.Reader) error {
+	err := root.MkdirAll(filepath.Dir(name), 0o750)
+	if err != nil {
+		return err
+	}
+
+	dstFile, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode.Perm())
+	if err != nil {
+		return err
+	}
+	defer dstFile.Close()
+
+	return copyIO(dstFile, src)
 }
 
 func copyIO(dst io.Writer, src io.Reader) error {

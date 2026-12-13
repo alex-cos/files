@@ -1,6 +1,6 @@
 # Files - Go File Operations Library
 
-[![Go Version](https://img.shields.io/badge/Go-1.23%2B-blue)](https://go.dev/)
+[![Go Version](https://img.shields.io/badge/Go-1.25%2B-blue)](https://go.dev/)
 [![Test Status](https://github.com/alex-cos/files/actions/workflows/test.yml/badge.svg)](https://github.com/alex-cos/files/actions/workflows/test.yml)
 [![Codecov](https://codecov.io/gh/alex-cos/files/branch/main/graph/badge.svg)](https://codecov.io/gh/alex-cos/files)
 [![Lint Status](https://github.com/alex-cos/files/actions/workflows/lint.yml/badge.svg)](https://github.com/alex-cos/files/actions/workflows/lint.yml)
@@ -177,6 +177,10 @@ dirs, err := files.ListDirs("/path/to/parent", nil)
 ```
 
 ## Archive Operations
+
+`UnZip` and `UnTar` never write outside the destination directory: entries with
+an absolute path or leading out of it are rejected with `ErrPathIsTainted`, and
+symbolic links already present in the destination cannot be used to escape it.
 
 ### ZIP Archives
 

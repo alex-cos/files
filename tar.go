@@ -37,12 +37,19 @@ func TarList(tarfile string) ([]string, error) {
 }
 
 // UnTar extracts a TAR archive to the destination directory.
+// Entries that would be written outside of dest are rejected.
 func UnTar(tarfile, dest string) error {
 	inFile, err := os.Open(tarfile)
 	if err != nil {
 		return err
 	}
 	defer inFile.Close()
+
+	root, err := openExtractionRoot(dest)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
 
 	archive := tar.NewReader(inFile)
 	for {
@@ -56,28 +63,15 @@ func UnTar(tarfile, dest string) error {
 		if hdr == nil {
 			continue
 		}
-		path, err := sanitizeFilePath(dest, hdr.Name)
+		name, err := localEntryName(hdr.Name)
 		if err != nil {
 			return err
 		}
 		if hdr.FileInfo().IsDir() {
-			err := os.MkdirAll(path, 0o750)
-			if err != nil {
-				return err
-			}
-			continue
+			err = root.MkdirAll(name, 0o750)
+		} else {
+			err = extractFile(root, name, hdr.FileInfo().Mode(), archive)
 		}
-
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			return err
-		}
-		dstFile, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, hdr.FileInfo().Mode())
-		if err != nil {
-			return err
-		}
-
-		err = copyIO(dstFile, archive)
-		dstFile.Close()
 		if err != nil {
 			return err
 		}

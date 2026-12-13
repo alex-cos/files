@@ -71,7 +71,7 @@ err := files.CopyDir("/source/dir", "/destination/dir")
 ### Move Files
 
 ```go
-// Move a single file
+// Move a single file (works across drives and file systems)
 err := files.MoveFile("source.txt", "destination.txt")
 
 // Move to a directory (keeps filename)

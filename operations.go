@@ -389,7 +389,9 @@ func DeleteDir(path string) error {
 	return os.RemoveAll(source)
 }
 
-// MoveFile moves a file to a destination file or directory.
+// MoveFile moves a file to a destination file or directory. Between two devices,
+// the file is copied then removed: its content, permissions and modification
+// date are kept.
 func MoveFile(src, dst string) error {
 	source := filepath.Clean(src)
 
@@ -414,11 +416,11 @@ func MoveFile(src, dst string) error {
 	}
 
 	err = os.Rename(source, destination)
-	if err != nil {
-		return err
+	if isCrossDevice(err) {
+		return moveByCopy(source, destination)
 	}
 
-	return nil
+	return err
 }
 
 // MoveDir moves a directory and all its contents to a destination directory.

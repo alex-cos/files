@@ -21,6 +21,9 @@ var (
 	// ErrSameFile is returned when the destination is also one of the sources.
 	ErrSameFile = errors.New("source and destination are the same file")
 
+	// ErrDestInSource is returned when a directory would be copied into itself.
+	ErrDestInSource = errors.New("destination is inside the source directory")
+
 	// ErrEmptySource is returned when no source files are provided.
 	ErrEmptySource = errors.New("no source files provided")
 

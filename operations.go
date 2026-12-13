@@ -208,7 +208,61 @@ func ConcatDir(src, dst string, filter FilterFile, perm os.FileMode) error {
 	})
 }
 
+// containsDir reports whether target is dir or one of its subdirectories.
+// Directories are compared by identity rather than by name, so that relative
+// paths, letter case and links cannot hide the relationship. Links below dir are
+// not followed, as CopyDir does not copy them.
+func containsDir(dir string, target os.FileInfo) (bool, error) {
+	info, err := os.Stat(dir)
+	if err != nil {
+		return false, err
+	}
+	if os.SameFile(info, target) {
+		return true, nil
+	}
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false, err
+	}
+
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		found, err := containsDir(filepath.Join(dir, entry.Name()), target)
+		if err != nil || found {
+			return found, err
+		}
+	}
+
+	return false, nil
+}
+
+// existingAncestor returns the information of path or, when it does not exist
+// yet, of its closest existing parent.
+func existingAncestor(path string) (os.FileInfo, error) {
+	current, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+
+	for {
+		info, err := os.Stat(current)
+		if err == nil {
+			return info, nil
+		}
+		parent := filepath.Dir(current)
+		if !os.IsNotExist(err) || parent == current {
+			return nil, err
+		}
+		current = parent
+	}
+}
+
 // CopyDir copies the entire source directory and sub-directories to a destination directory.
+// It returns ErrDestInSource, without writing anything, when the destination is the
+// source directory or lies inside it.
 func CopyDir(src, dst string) error {
 	src = filepath.Clean(src)
 	dst = filepath.Clean(dst)
@@ -225,6 +279,30 @@ func CopyDir(src, dst string) error {
 	}
 	if !info.IsDir() {
 		return fmt.Errorf("%w: %s", ErrDirIsFile, src)
+	}
+
+	// Copying a directory into itself would never end.
+	ancestor, err := existingAncestor(dst)
+	if err != nil {
+		return err
+	}
+	inside, err := containsDir(src, ancestor)
+	if err != nil {
+		return err
+	}
+	if inside {
+		return fmt.Errorf("%w: %s", ErrDestInSource, dst)
+	}
+
+	return copyTree(src, dst)
+}
+
+// copyTree copies the directory src into dst, creating dst if needed.
+// dst must not lie inside src.
+func copyTree(src, dst string) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
 	}
 
 	_, err = os.Stat(dst)
@@ -255,7 +333,7 @@ func copyDirEntries(src, dst string) error {
 
 		switch {
 		case entry.IsDir():
-			err = CopyDir(srcPath, dstPath)
+			err = copyTree(srcPath, dstPath)
 		case entry.Type()&fs.ModeSymlink != 0:
 			continue
 		default:

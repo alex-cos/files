@@ -209,3 +209,46 @@ func TestCopyAndMoveNeverOverwrite(t *testing.T) {
 		})
 	}
 }
+
+func TestCopyDirRejectsDestinationInSource(t *testing.T) {
+	t.Parallel()
+
+	destinations := map[string]string{
+		"itself":           "src",
+		"existing subdir":  filepath.Join("src", "sub"),
+		"new subdir":       filepath.Join("src", "new"),
+		"new nested path":  filepath.Join("src", "sub", "new", "deeper"),
+		"through a parent": filepath.Join("src", "sub", "..", "new"),
+	}
+	for name, destination := range destinations {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			base := t.TempDir()
+			source := filepath.Join(base, "src")
+			writeFile(t, filepath.Join(source, "a.txt"), "A")
+			writeFile(t, filepath.Join(source, "sub", "b.txt"), "B")
+
+			err := files.CopyDir(source, filepath.Join(base, destination))
+
+			assert.ErrorIs(t, err, files.ErrDestInSource)
+			stats, err := files.GetDirStats(source)
+			assert.NoError(t, err)
+			assert.Equal(t, int64(2), stats.TotalFiles, "nothing must be written")
+			assert.Equal(t, int64(2), stats.TotalDirs, "nothing must be created")
+		})
+	}
+}
+
+//nolint:paralleltest // t.Chdir cannot be used in a parallel test.
+func TestCopyDirRelativePaths(t *testing.T) {
+	t.Chdir(t.TempDir())
+	writeFile(t, filepath.Join("src", "sub", "b.txt"), "B")
+
+	assert.ErrorIs(t, files.CopyDir(".", "backup"), files.ErrDestInSource)
+	assert.ErrorIs(t, files.CopyDir("src", filepath.Join("src", "backup")), files.ErrDestInSource)
+
+	// A sibling whose name starts like the source is not inside it.
+	assert.NoError(t, files.CopyDir("src", "src-copy"))
+	assert.Equal(t, "B", readFile(t, filepath.Join("src-copy", "sub", "b.txt")))
+}

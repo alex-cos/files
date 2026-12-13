@@ -18,6 +18,7 @@ A comprehensive Go library for file operations, filtering, and file type detecti
 - **File Type Detection**: Comprehensive file description with MIME types for 250+ extensions
 - **Archive Support**: Extract and create ZIP and TAR archives
 - **Hash Functions**: Calculate MD5, SHA1, SHA256, and SHA512 file hashes
+- **Duplicate Search**: Find files with the same content
 - **Cross-platform**: Windows and Unix compatible
 
 ## Installation
@@ -120,6 +121,24 @@ hash, err := files.FileHash("file.txt", files.MD5)
 hash, err := files.FileHash("file.txt", files.SHA256)
 ```
 
+### Find Duplicates
+
+```go
+// Group the non-empty files of a tree which have the same content
+groups, err := files.FindDuplicates("/path/to/dir", files.FilterFileBySizeGreater(0))
+for _, group := range groups {
+    fmt.Println(group[0].FormatSize())
+    for _, file := range group {
+        fmt.Println("  ", file.Path)
+    }
+}
+```
+
+Only files sharing their size are read, and compared by their SHA-256 hash.
+The largest files come first. Symbolic links and special files are ignored.
+Hard links to a same file are reported, although removing one of them frees
+no space.
+
 ### Directory Statistics
 
 ```go
@@ -127,7 +146,7 @@ stats, err := files.GetDirStats("/path/to/dir")
 fmt.Printf("Total files: %d, Total size: %s\n", stats.TotalFiles, stats.FormatSize())
 ```
 
-`GetDirStats`, `WalkFiles` and `ListDirs` skip what they cannot read below the
+`GetDirStats`, `WalkFiles`, `ListDirs` and `FindDuplicates` skip what they cannot read below the
 given directory. They then return the results for the rest along with an error:
 
 ```go

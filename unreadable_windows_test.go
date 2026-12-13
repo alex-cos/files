@@ -11,18 +11,19 @@ import (
 // everyone is the identifier of the "Everyone" group, whatever its local name.
 const everyone = "*S-1-1-0"
 
-// makeUnreadable forbids reading the directory dir until the end of the test.
+// makeUnreadable forbids reading the file or directory path until the end of the test.
 // Permissions set by os.Chmod do not do that on Windows.
-func makeUnreadable(t *testing.T, dir string) {
+func makeUnreadable(t *testing.T, path string) {
 	t.Helper()
 
-	assert.NoError(t, exec.Command("icacls", dir, "/deny", everyone+":(RD)").Run()) //nolint:gosec
+	assert.NoError(t, exec.Command("icacls", path, "/deny", everyone+":(RD)").Run()) //nolint:gosec
 	t.Cleanup(func() {
-		assert.NoError(t, exec.Command("icacls", dir, "/remove:d", everyone).Run()) //nolint:gosec
+		assert.NoError(t, exec.Command("icacls", path, "/remove:d", everyone).Run()) //nolint:gosec
 	})
 
-	_, err := os.ReadDir(dir)
+	file, err := os.Open(path)
 	if err == nil {
-		t.Skip("the directory can still be read")
+		assert.NoError(t, file.Close())
+		t.Skip("the path can still be read")
 	}
 }

@@ -3,6 +3,7 @@ package files
 import (
 	"archive/zip"
 	"os"
+	"path"
 	"path/filepath"
 )
 
@@ -98,12 +99,13 @@ func addToZip(writer *zip.Writer, basePath, baseInZip string) error {
 	}
 	for _, file := range files {
 		newBase := filepath.Join(basePath, file.Name())
+		name := path.Join(baseInZip, file.Name())
 		if !file.IsDir() {
 			dat, err := os.ReadFile(newBase)
 			if err != nil {
 				return err
 			}
-			f, err := writer.Create(filepath.Join(baseInZip, file.Name()))
+			f, err := writer.Create(name)
 			if err != nil {
 				return err
 			}
@@ -112,11 +114,11 @@ func addToZip(writer *zip.Writer, basePath, baseInZip string) error {
 				return err
 			}
 		} else {
-			_, err := writer.Create(filepath.Join(baseInZip, file.Name()) + "/")
+			_, err := writer.Create(name + "/")
 			if err != nil {
 				return err
 			}
-			err = addToZip(writer, newBase, filepath.Join(baseInZip, file.Name()))
+			err = addToZip(writer, newBase, name)
 			if err != nil {
 				return err
 			}

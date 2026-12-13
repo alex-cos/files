@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 )
 
@@ -111,6 +112,7 @@ func addToTar(writer *tar.Writer, basePath, baseInTar string) error {
 	}
 	for _, file := range files {
 		newBase := filepath.Join(basePath, file.Name())
+		name := path.Join(baseInTar, file.Name())
 		if !file.IsDir() {
 			dat, err := os.ReadFile(newBase)
 			if err != nil {
@@ -122,7 +124,7 @@ func addToTar(writer *tar.Writer, basePath, baseInTar string) error {
 			}
 			//nolint:exhaustruct
 			hdr := &tar.Header{
-				Name:    filepath.Join(baseInTar, file.Name()),
+				Name:    name,
 				Mode:    int64(fileInfo.Mode()),
 				Size:    int64(len(dat)),
 				ModTime: fileInfo.ModTime(),
@@ -136,7 +138,7 @@ func addToTar(writer *tar.Writer, basePath, baseInTar string) error {
 				return err
 			}
 		} else {
-			err = addToTar(writer, newBase, filepath.Join(baseInTar, file.Name()))
+			err = addToTar(writer, newBase, name)
 			if err != nil {
 				return err
 			}

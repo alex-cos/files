@@ -77,7 +77,7 @@ err := files.MoveFile("source.txt", "destination.txt")
 // Move to a directory (keeps filename)
 err := files.MoveFile("file.txt", "/path/to/directory")
 
-// Move entire directory
+// Move entire directory (works across drives and file systems)
 err := files.MoveDir("/source/dir", "/destination/dir")
 ```
 

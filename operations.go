@@ -424,6 +424,8 @@ func MoveFile(src, dst string) error {
 }
 
 // MoveDir moves a directory and all its contents to a destination directory.
+// Between two devices, the tree is copied then removed: the destination must not
+// exist, and the source should not be modified in the meantime.
 func MoveDir(src, dst string) error {
 	src = filepath.Clean(src)
 	dst = filepath.Clean(dst)
@@ -449,11 +451,11 @@ func MoveDir(src, dst string) error {
 	}
 
 	err = os.Rename(src, dst)
-	if err != nil {
-		return err
+	if isCrossDevice(err) {
+		return moveByCopy(src, dst)
 	}
 
-	return nil
+	return err
 }
 
 // FileHash calculates the hash of a file using the specified algorithm (md5, sha1, sha256, sha512).

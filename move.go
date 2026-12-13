@@ -12,7 +12,7 @@ import (
 
 // moveByCopy moves source to destination when renaming is not possible, as
 // between two devices. The source is removed only once its copy is complete, and
-// nothing is left behind when the move fails.
+// nothing is left behind when the copy fails.
 func moveByCopy(source, destination string) error {
 	info, err := os.Lstat(source)
 	if err != nil {
@@ -20,6 +20,8 @@ func moveByCopy(source, destination string) error {
 	}
 
 	switch {
+	case info.IsDir():
+		return moveDirByCopy(source, destination)
 	case info.Mode()&fs.ModeSymlink != 0:
 		// The link itself is moved, as a rename would do.
 		err = copyLink(source, destination)

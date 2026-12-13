@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -41,7 +42,10 @@ func main() {
 
 func displayStats(dir string) error {
 	stats, err := files.GetDirStats(dir)
-	if err != nil {
+	if errors.Is(err, files.ErrIncomplete) {
+		// The statistics of what could be read are still worth displaying.
+		fmt.Fprintf(os.Stderr, "%s\n", err.Error())
+	} else if err != nil {
 		return err
 	}
 

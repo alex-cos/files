@@ -61,6 +61,16 @@ func closeWritten(file io.Closer, err error) error {
 	return closeErr
 }
 
+// incompleteError reports the errors of the parts of a directory which had to
+// be skipped. It returns nil when there is none.
+func incompleteError(skipped []error) error {
+	if len(skipped) == 0 {
+		return nil
+	}
+
+	return fmt.Errorf("%w: %w", ErrIncomplete, errors.Join(skipped...))
+}
+
 func copyIO(dst io.Writer, src io.Reader) error {
 	var total int64
 	buf := make([]byte, bufferSize)

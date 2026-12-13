@@ -514,6 +514,8 @@ func FileHash(path, algo string) (string, error) {
 
 // GetDirStats calculates statistics for a directory (total files, size, oldest/newest file).
 // OldestFile and NewestFile are zero when the directory holds no file.
+// What cannot be read below the directory is skipped: the statistics of the
+// rest are returned along with an error wrapping ErrIncomplete.
 func GetDirStats(dir string) (*DirStats, error) {
 	source := filepath.Clean(dir)
 
@@ -533,9 +535,18 @@ func GetDirStats(dir string) (*DirStats, error) {
 
 	var stats DirStats
 
+	var skipped []error
 	err = filepath.Walk(source, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
-			return err
+			if path == source {
+				return err
+			}
+			skipped = append(skipped, err)
+			// An unreadable directory still counts as one.
+			if info != nil && info.IsDir() {
+				stats.TotalDirs++
+			}
+			return nil
 		}
 
 		if info.IsDir() {
@@ -566,5 +577,5 @@ func GetDirStats(dir string) (*DirStats, error) {
 		stats.AverageSize = stats.TotalSize / stats.TotalFiles
 	}
 
-	return &stats, nil
+	return &stats, incompleteError(skipped)
 }

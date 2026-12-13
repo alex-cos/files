@@ -35,4 +35,8 @@ var (
 
 	// ErrFileIsTooBig is returned when the size is to high.
 	ErrFileIsTooBig = errors.New("file exceeds max size")
+
+	// ErrIncomplete is returned along with partial results, when some of the
+	// content of a directory could not be read.
+	ErrIncomplete = errors.New("incomplete results")
 )

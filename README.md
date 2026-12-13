@@ -118,6 +118,20 @@ stats, err := files.GetDirStats("/path/to/dir")
 fmt.Printf("Total files: %d, Total size: %s\n", stats.TotalFiles, stats.FormatSize())
 ```
 
+`GetDirStats`, `WalkFiles` and `ListDirs` skip what they cannot read below the
+given directory. They then return the results for the rest along with an error:
+
+```go
+found, err := files.WalkFiles("/path/to/dir", nil)
+if errors.Is(err, files.ErrIncomplete) {
+    log.Println(err) // found holds every file which could be read
+} else if err != nil {
+    return err
+}
+```
+
+Copies, moves and archives fail instead, rather than missing files.
+
 ## Filtering
 
 ### File Filters
